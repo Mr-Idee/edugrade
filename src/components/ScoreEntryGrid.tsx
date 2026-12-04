@@ -1971,17 +1971,17 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
                 {showDetailedColumns && (
                   <tr className="bg-slate-200/70 text-slate-600 font-semibold text-[10px] uppercase border-b border-slate-300">
                     {/* CA 1 Sub-columns */}
+                    <th className="py-1 px-1.5 text-center bg-blue-50/60">QZ ({isSenior ? 3 : 5})</th>
                     <th className="py-1 px-1.5 text-center bg-blue-50/60">CW ({isSenior ? 2 : 5})</th>
-                    <th className="py-1 px-1.5 text-center bg-blue-50/60">{isSenior ? 'ASS (5)' : 'QZ (5)'}</th>
-                    <th className="py-1 px-1.5 text-center bg-blue-50/60">{isSenior ? 'QZ (3)' : 'ASS (5)'}</th>
+                    <th className="py-1 px-1.5 text-center bg-blue-50/60">ASS (5)</th>
                     {!isSenior && <th className="py-1 px-1.5 text-center bg-blue-50/60">PJ (5)</th>}
                     <th className="py-1 px-1.5 text-center bg-blue-50/60">TEST (20)</th>
                     <th className="py-1 px-2 text-center bg-blue-100 font-bold text-blue-900 border-r border-slate-200">TOTAL</th>
 
                     {/* CA 2 Sub-columns */}
+                    <th className="py-1 px-1.5 text-center bg-emerald-50/60">QZ ({isSenior ? 3 : 5})</th>
                     <th className="py-1 px-1.5 text-center bg-emerald-50/60">CW ({isSenior ? 2 : 5})</th>
-                    <th className="py-1 px-1.5 text-center bg-emerald-50/60">{isSenior ? 'ASS (5)' : 'QZ (5)'}</th>
-                    <th className="py-1 px-1.5 text-center bg-emerald-50/60">{isSenior ? 'QZ (3)' : 'ASS (5)'}</th>
+                    <th className="py-1 px-1.5 text-center bg-emerald-50/60">ASS (5)</th>
                     {!isSenior && <th className="py-1 px-1.5 text-center bg-emerald-50/60">PJ (5)</th>}
                     <th className="py-1 px-1.5 text-center bg-emerald-50/60">TEST (20)</th>
                     <th className="py-1 px-2 text-center bg-emerald-100 font-bold text-emerald-900 border-r border-slate-200">TOTAL</th>
@@ -2042,9 +2042,9 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
                       {/* CA 1 */}
                       {showDetailedColumns ? (
                         <>
+                          <td className="py-2 px-1 text-center font-mono text-xs bg-blue-50/20">{formatSubScore(ca1Resolved.qz)}</td>
                           <td className="py-2 px-1 text-center font-mono text-xs bg-blue-50/20">{formatSubScore(ca1Resolved.cw)}</td>
-                          <td className="py-2 px-1 text-center font-mono text-xs bg-blue-50/20">{formatSubScore(isSenior ? ca1Resolved.ass : ca1Resolved.qz)}</td>
-                          <td className="py-2 px-1 text-center font-mono text-xs bg-blue-50/20">{formatSubScore(isSenior ? ca1Resolved.qz : ca1Resolved.ass)}</td>
+                          <td className="py-2 px-1 text-center font-mono text-xs bg-blue-50/20">{formatSubScore(ca1Resolved.ass)}</td>
                           {!isSenior && <td className="py-2 px-1 text-center font-mono text-xs bg-blue-50/20">{formatSubScore(ca1Resolved.pj)}</td>}
                           <td className="py-2 px-1 text-center font-mono text-xs bg-blue-50/20">{formatSubScore(ca1Resolved.test)}</td>
                           <td className="py-2 px-2 text-center bg-blue-50/50 font-bold font-mono text-blue-900 border-r border-slate-100">
@@ -2079,9 +2079,9 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
                       {/* CA 2 */}
                       {showDetailedColumns ? (
                         <>
+                          <td className="py-2 px-1 text-center font-mono text-xs bg-emerald-50/20">{formatSubScore(ca2Resolved.qz)}</td>
                           <td className="py-2 px-1 text-center font-mono text-xs bg-emerald-50/20">{formatSubScore(ca2Resolved.cw)}</td>
-                          <td className="py-2 px-1 text-center font-mono text-xs bg-emerald-50/20">{formatSubScore(isSenior ? ca2Resolved.ass : ca2Resolved.qz)}</td>
-                          <td className="py-2 px-1 text-center font-mono text-xs bg-emerald-50/20">{formatSubScore(isSenior ? ca2Resolved.qz : ca2Resolved.ass)}</td>
+                          <td className="py-2 px-1 text-center font-mono text-xs bg-emerald-50/20">{formatSubScore(ca2Resolved.ass)}</td>
                           {!isSenior && <td className="py-2 px-1 text-center font-mono text-xs bg-emerald-50/20">{formatSubScore(ca2Resolved.pj)}</td>}
                           <td className="py-2 px-1 text-center font-mono text-xs bg-emerald-50/20">{formatSubScore(ca2Resolved.test)}</td>
                           <td className="py-2 px-2 text-center bg-emerald-50/50 font-bold font-mono text-emerald-900 border-r border-slate-100">
@@ -2218,6 +2218,23 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
               ) : (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-3 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                    <span className="text-xs font-bold text-slate-700">Quiz (QZ)</span>
+                    <div className="flex items-center space-x-2">
+                      <input
+                        type="number"
+                        step="0.5"
+                        min="0"
+                        max={isSenior ? 3 : 5}
+                        placeholder="—"
+                        value={modalQz}
+                        onChange={(e) => setModalQz(e.target.value)}
+                        className="w-20 px-2 py-1 text-center font-mono font-bold bg-white border border-slate-300 rounded-lg text-xs"
+                      />
+                      <span className="text-xs text-slate-400">/ {isSenior ? 3 : 5}</span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
                     <span className="text-xs font-bold text-slate-700">Classwork (CW)</span>
                     <div className="flex items-center space-x-2">
                       <input
@@ -2248,23 +2265,6 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
                         className="w-20 px-2 py-1 text-center font-mono font-bold bg-white border border-slate-300 rounded-lg text-xs"
                       />
                       <span className="text-xs text-slate-400">/ 5</span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-3 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
-                    <span className="text-xs font-bold text-slate-700">Quiz (QZ)</span>
-                    <div className="flex items-center space-x-2">
-                      <input
-                        type="number"
-                        step="0.5"
-                        min="0"
-                        max={isSenior ? 3 : 5}
-                        placeholder="—"
-                        value={modalQz}
-                        onChange={(e) => setModalQz(e.target.value)}
-                        className="w-20 px-2 py-1 text-center font-mono font-bold bg-white border border-slate-300 rounded-lg text-xs"
-                      />
-                      <span className="text-xs text-slate-400">/ {isSenior ? 3 : 5}</span>
                     </div>
                   </div>
 
