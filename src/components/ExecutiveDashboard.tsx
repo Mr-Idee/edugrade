@@ -19,7 +19,8 @@ import {
 import {
   determineGrade,
   divideRawCaByTwo,
-  formatRankOrdinal
+  formatRankOrdinal,
+  resolveExpandedCaComponentScores
 } from '../utils/academicCalculations';
 import { downloadExecutiveClassRecordsPdf, downloadSubjectScoresPdf } from '../utils/pdfGenerator';
 import { canPrintOrDownload, hasAllSubjectsClearance } from '../utils/rbacAndAuth';
@@ -33,6 +34,8 @@ import {
 interface ExecutiveDashboardProps {
   onSelectStudent: (studentId: number) => void;
 }
+
+const SCORE_SHEET_COMPONENT_ORDER = ['QZ', 'CW', 'ASS', 'PJ', 'TEST'];
 
 export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({ onSelectStudent }) => {
   const {
@@ -86,7 +89,13 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({ onSelect
     () =>
       levelComponents
         .filter(component => component.termId === currentTerm.id)
-        .sort((a, b) => a.weightOrder - b.weightOrder),
+        .sort((a, b) => {
+          const aOrder = SCORE_SHEET_COMPONENT_ORDER.indexOf(a.shortCode.toUpperCase());
+          const bOrder = SCORE_SHEET_COMPONENT_ORDER.indexOf(b.shortCode.toUpperCase());
+          const aRank = aOrder < 0 ? SCORE_SHEET_COMPONENT_ORDER.length + a.weightOrder : aOrder;
+          const bRank = bOrder < 0 ? SCORE_SHEET_COMPONENT_ORDER.length + b.weightOrder : bOrder;
+          return aRank - bRank || a.weightOrder - b.weightOrder;
+        }),
     [levelComponents, currentTerm.id]
   );
 
@@ -406,43 +415,106 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({ onSelect
       applicableSubjects.find(item => item.id === selectedExportSubjectId) || applicableSubjects[0];
     if (!subject) return;
 
+    const assignedTeacherNames = [...new Set(
+      teachers
+        .filter(teacher =>
+          teacher.assignedSubjects?.some(assignment =>
+            Number(assignment.sectionId) === Number(selectedSectionId) &&
+            Number(assignment.subjectId) === Number(subject.id)
+          )
+        )
+        .map(teacher => teacher.fullName.trim())
+        .filter(Boolean)
+    )];
+    const teacherName = assignedTeacherNames.join(', ') || 'Unassigned';
+    const componentScore = (
+      scores: ReturnType<typeof resolveExpandedCaComponentScores>,
+      shortCode: string
+    ): number | null => {
+      switch (shortCode.toUpperCase()) {
+        case 'QZ': return scores.qz;
+        case 'CW': return scores.cw;
+        case 'ASS': return scores.ass;
+        case 'PJ': return scores.pj ?? null;
+        case 'TEST': return scores.test;
+        default: return null;
+      }
+    };
+    const totalOf = (values: Array<number | null>): number | null =>
+      values.some(value => value !== null)
+        ? Number(values.reduce<number>((total, value) => total + (value ?? 0), 0).toFixed(1))
+        : null;
+
     downloadSubjectScoresPdf({
       schoolName: schoolProfile.name,
       sectionName: currentSection.name,
       sessionName: currentSession.name,
       termName: currentTerm.name,
       subjectName: getSubjectDisplayName(subject, currentSection.id),
-      components: exportComponents.map(component => component.name),
+      levelType: currentSection.levelType,
+      teacherName,
+      components: exportComponents.map(component => ({
+        name: component.name,
+        shortCode: component.shortCode,
+        maxScore: component.maxScore
+      })),
       rows: sectionStudents
         .map(student => {
-          const scoreValues = exportComponents.map(component =>
-            scores.find(
+          const gridScoresByCode: Record<string, number | null> = {};
+          const gridScoreValues = exportComponents.map(component => {
+            const score = scores.find(
               score =>
                 score.studentId === student.id &&
                 score.subjectId === subject.id &&
                 score.componentId === component.id
-            )?.score ?? null
-          );
-          const rawCaTotal = scoreValues.some(score => score !== null)
-            ? Number(scoreValues.reduce<number>((sum, score) => sum + (score ?? 0), 0).toFixed(1))
-            : null;
+            )?.score ?? null;
+            gridScoresByCode[component.shortCode.toUpperCase()] = score;
+            return score;
+          });
+          const gridRawCaTotal = totalOf(gridScoreValues);
           const termRecord = termSubjectRecords.find(
             record =>
               record.studentId === student.id &&
               record.subjectId === subject.id &&
               record.termId === currentTerm.id
           );
+          const ca1Resolved = resolveExpandedCaComponentScores({
+            caType: 'ca1',
+            levelType: currentSection.levelType,
+            storedDetails: termRecord?.ca1Details,
+            gridScoresByCode,
+            rawCaScore: termRecord?.ca1RawScore ?? gridRawCaTotal,
+            scaledCaScore: termRecord?.ca1Score
+          });
+          const ca2Resolved = resolveExpandedCaComponentScores({
+            caType: 'ca2',
+            levelType: currentSection.levelType,
+            storedDetails: termRecord?.ca2Details,
+            rawCaScore: termRecord?.ca2RawScore,
+            scaledCaScore: termRecord?.ca2Score
+          });
+          const firstCaComponentScores = exportComponents.map(component =>
+            componentScore(ca1Resolved, component.shortCode) ??
+            gridScoresByCode[component.shortCode.toUpperCase()] ??
+            null
+          );
+          const secondCaComponentScores = exportComponents.map(component =>
+            componentScore(ca2Resolved, component.shortCode)
+          );
+          const firstCaRawTotal = termRecord?.ca1RawScore ?? totalOf(firstCaComponentScores);
+          const secondCaRawTotal = termRecord?.ca2RawScore ?? totalOf(secondCaComponentScores);
           const ca1Score =
             termRecord?.ca1Score ??
-            (currentTerm.id === 1 && rawCaTotal !== null
-              ? divideRawCaByTwo(rawCaTotal, currentSection.levelType)
-              : null              );
+            (currentTerm.id === 1 && firstCaRawTotal !== null
+              ? divideRawCaByTwo(firstCaRawTotal, currentSection.levelType)
+              : null);
 
-              return {
-                admissionNumber: student.admissionNumber,
-                fullName: student.fullName,
-                componentScores: scoreValues,
-                rawCaTotal,
+          return {
+            fullName: student.fullName,
+            firstCaComponentScores,
+            firstCaRawTotal,
+            secondCaComponentScores,
+            secondCaRawTotal,
             ca1Score,
             ca2Score: termRecord?.ca2Score ?? null,
             examScore: termRecord?.examScore ?? null,

@@ -6,7 +6,11 @@
 import { jsPDF } from 'jspdf';
 import { ClassSection, ScoreAuditLog } from '../types/index';
 import { StudentCompletenessAuditRow, formatRankOrdinal } from './academicCalculations';
-import { buildSubjectScoresPdfTable, SubjectScorePdfRow } from './subjectScoresPdf';
+import {
+  buildSubjectScoresPdfTable,
+  SubjectScorePdfComponent,
+  SubjectScorePdfRow
+} from './subjectScoresPdf';
 
 export interface MasterDirectoryClass {
   section: ClassSection;
@@ -129,7 +133,9 @@ export function createSubjectScoresPdf(params: {
   sessionName: string;
   termName: string;
   subjectName: string;
-  components: string[];
+  levelType: 'JUNIOR' | 'SENIOR';
+  teacherName: string;
+  components: SubjectScorePdfComponent[];
   rows: SubjectScorePdfRow[];
 }): jsPDF {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
@@ -140,45 +146,92 @@ export function createSubjectScoresPdf(params: {
   const table = buildSubjectScoresPdfTable(params);
   const columnWidths = [
     8,
-    24,
-    48,
+    42,
     ...params.components.map(() => 0),
+    12,
+    ...params.components.map(() => 0),
+    12,
+    13,
+    13,
+    15,
     16,
-    13,
-    13,
-    14,
-    19,
     12
   ];
   const remainingWidth = tableWidth - columnWidths.reduce((sum, width) => sum + width, 0);
-  if (params.components.length > 0) {
-    const componentWidth = remainingWidth / params.components.length;
-    for (let index = 3; index < 3 + params.components.length; index += 1) {
-      columnWidths[index] = componentWidth;
+  const componentColumnCount = params.components.length * 2;
+  if (componentColumnCount > 0) {
+    const componentWidth = remainingWidth / componentColumnCount;
+    for (let index = 2; index < columnWidths.length; index += 1) {
+      if (columnWidths[index] === 0) columnWidths[index] = componentWidth;
     }
   } else {
-    columnWidths[2] += remainingWidth;
+    columnWidths[1] += remainingWidth;
   }
-  const tableHeaders = table.headers;
   const bottom = pageHeight - 10;
   let pageNumber = 0;
+  const groupHeaderHeight = 8;
+  const columnHeaderHeight = 10;
 
   const drawTableHeader = (y: number): number => {
     doc.setFillColor(30, 41, 59);
-    doc.rect(margin, y, tableWidth, 10, 'F');
+    const headerHeight = groupHeaderHeight + columnHeaderHeight;
+    doc.rect(margin, y, tableWidth, headerHeight, 'F');
+    doc.setDrawColor(148, 163, 184);
+    doc.setLineWidth(0.2);
+    doc.line(
+      margin + columnWidths[0] + columnWidths[1],
+      y + groupHeaderHeight,
+      margin + tableWidth,
+      y + groupHeaderHeight
+    );
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(6.5);
     doc.setTextColor(255, 255, 255);
 
-    let x = margin;
-    tableHeaders.forEach((header, index) => {
-      const lines = doc.splitTextToSize(header, Math.max(5, columnWidths[index] - 3));
-      doc.text(lines, x + columnWidths[index] / 2, y + (lines.length > 1 ? 3.8 : 6.2), {
+    table.groups.forEach(group => {
+      const x = margin + columnWidths
+        .slice(0, group.startIndex)
+        .reduce((sum, width) => sum + width, 0);
+      const width = columnWidths
+        .slice(group.startIndex, group.startIndex + group.columnCount)
+        .reduce((sum, columnWidth) => sum + columnWidth, 0);
+      doc.setFontSize(7.5);
+      const lines = doc.splitTextToSize(group.label, Math.max(8, width - 2));
+      doc.text(lines, x + width / 2, y + (lines.length > 1 ? 3 : 5.3), {
         align: 'center'
       });
-      x += columnWidths[index];
     });
-    return y + 10;
+
+    doc.setFontSize(8);
+    doc.text('S/N', margin + columnWidths[0] / 2, y + headerHeight / 2 + 1, {
+      align: 'center'
+    });
+    doc.text(
+      'STUDENT NAME',
+      margin + columnWidths[0] + columnWidths[1] / 2,
+      y + headerHeight / 2 + 1,
+      { align: 'center' }
+    );
+
+    let x = margin + columnWidths[0] + columnWidths[1];
+    table.headers.slice(2).forEach((header, index) => {
+      const columnIndex = index + 2;
+      const width = columnWidths[columnIndex];
+      doc.setFontSize(7.5);
+      const lines = doc.splitTextToSize(header, Math.max(6, width - 1.5));
+      doc.text(lines, x + width / 2, y + groupHeaderHeight + (lines.length > 1 ? 3.2 : 6), {
+        align: 'center'
+      });
+      x += width;
+    });
+
+    x = margin;
+    columnWidths.forEach(width => {
+      doc.line(x, y, x, y + headerHeight);
+      x += width;
+    });
+    doc.line(margin + tableWidth, y, margin + tableWidth, y + headerHeight);
+    doc.line(margin, y + headerHeight, margin + tableWidth, y + headerHeight);
+    return y + headerHeight;
   };
 
   const startPage = (): number => {
@@ -197,9 +250,9 @@ export function createSubjectScoresPdf(params: {
           accentRgb: [16, 185, 129]
         },
         {
-          label: 'CA Components',
-          value: String(params.components.length),
-          subtext: 'Individual assessment scores',
+          label: 'Subject Teacher',
+          value: params.teacherName || 'Unassigned',
+          subtext: 'Assigned to this subject',
           accentRgb: [79, 70, 229]
         }
       ]
@@ -209,12 +262,12 @@ export function createSubjectScoresPdf(params: {
 
   let y = startPage();
   table.rows.forEach((row, rowIndex) => {
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7);
-    const cells = row.map((value, index) =>
-      doc.splitTextToSize(value || '-', Math.max(5, columnWidths[index] - 3))
-    );
-    const rowHeight = Math.max(8, ...cells.map(lines => lines.length * 3.4 + 3));
+    const cells = row.map((value, index) => {
+      doc.setFont('helvetica', index === 1 || index === row.length - 1 ? 'bold' : 'normal');
+      doc.setFontSize(index === 1 ? 9.5 : index === 0 ? 8.5 : 9);
+      return doc.splitTextToSize(value || '-', Math.max(5, columnWidths[index] - 3));
+    });
+    const rowHeight = Math.max(9, ...cells.map(lines => lines.length * 4.2 + 3));
     if (y + rowHeight > bottom) y = startPage();
 
     if (rowIndex % 2 === 0) {
@@ -222,17 +275,22 @@ export function createSubjectScoresPdf(params: {
       doc.rect(margin, y, tableWidth, rowHeight, 'F');
     }
     doc.setDrawColor(226, 232, 240);
-    doc.line(margin, y + rowHeight, pageWidth - margin, y + rowHeight);
+    doc.setLineWidth(0.15);
     doc.setTextColor(51, 65, 85);
 
     let x = margin;
     cells.forEach((lines, index) => {
-      const centered = index === 0 || (index >= 3 && index !== 2);
-      doc.text(lines, centered ? x + columnWidths[index] / 2 : x + 1.5, y + 4.5, {
+      doc.line(x, y, x, y + rowHeight);
+      const centered = index !== 1;
+      doc.setFont('helvetica', index === 1 || index === row.length - 1 ? 'bold' : 'normal');
+      doc.setFontSize(index === 1 ? 9.5 : index === 0 ? 8.5 : 9);
+      doc.text(lines, centered ? x + columnWidths[index] / 2 : x + 2, y + 4.7, {
         align: centered ? 'center' : 'left'
       });
       x += columnWidths[index];
     });
+    doc.line(x, y, x, y + rowHeight);
+    doc.line(margin, y + rowHeight, pageWidth - margin, y + rowHeight);
     y += rowHeight;
   });
 
