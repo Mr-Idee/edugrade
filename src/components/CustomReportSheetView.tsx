@@ -478,7 +478,7 @@ export const CustomReportSheetView: React.FC = () => {
     <div className="space-y-6">
       <section
         data-testid="saved-custom-report-list"
-        className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm print:hidden"
+        className="w-full min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm print:hidden sm:p-5"
       >
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -504,7 +504,7 @@ export const CustomReportSheetView: React.FC = () => {
             No saved custom reports yet. Create a report sheet to configure its classes, subjects, and score sources.
           </p>
         ) : (
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
             {customReportTemplates.map(template => {
               const sectionIds = template.sectionIds?.length
                 ? template.sectionIds
@@ -516,7 +516,7 @@ export const CustomReportSheetView: React.FC = () => {
               return (
                 <article
                   key={template.id}
-                  className={`rounded-xl border p-4 ${
+                  className={`w-full min-w-0 max-w-full rounded-xl border p-4 ${
                     isSelected ? 'border-indigo-400 bg-indigo-50/50' : 'border-slate-200 bg-slate-50'
                   }`}
                 >
