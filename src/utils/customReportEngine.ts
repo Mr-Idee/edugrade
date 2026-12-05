@@ -36,6 +36,74 @@ export function getCustomReportTemplatesForAvailableSections<
   );
 }
 
+export function getCustomReportSubjects<T extends { id: number }>(
+  template: Pick<CustomReportTemplate, 'selectedSubjectIds'>,
+  availableSubjects: readonly T[]
+): T[] {
+  const subjectsById = new Map(availableSubjects.map(subject => [Number(subject.id), subject]));
+  const seenIds = new Set<number>();
+  return (template.selectedSubjectIds || []).flatMap(subjectId => {
+    const id = Number(subjectId);
+    const subject = subjectsById.get(id);
+    if (!subject || seenIds.has(id)) return [];
+    seenIds.add(id);
+    return [subject];
+  });
+}
+
+export interface CustomReportOverallTotals {
+  columnSums: number[];
+  columnCounts: number[];
+  totalScore: number;
+  scoredSubjectCount: number;
+  totalPossible: number;
+  averagePercentage: number | null;
+}
+
+export function calculateCustomReportOverallTotals(
+  columns: readonly CustomReportColumn[],
+  rows: readonly (readonly (number | null)[])[]
+): CustomReportOverallTotals {
+  const columnSums = columns.map(() => 0);
+  const columnCounts = columns.map(() => 0);
+  let totalScore = 0;
+  let scoredSubjectCount = 0;
+
+  rows.forEach(row => {
+    let subjectTotal = 0;
+    let hasScore = false;
+    row.forEach((score, columnIndex) => {
+      if (score === null || !Number.isFinite(score) || columnIndex >= columns.length) return;
+      columnSums[columnIndex] += score;
+      columnCounts[columnIndex] += 1;
+      subjectTotal += score;
+      hasScore = true;
+    });
+    if (hasScore) {
+      totalScore += subjectTotal;
+      scoredSubjectCount += 1;
+    }
+  });
+
+  totalScore = Number(totalScore.toFixed(1));
+  const maxPerSubject = columns.reduce(
+    (total, column) => total + (Number(column.maxScore) || 0),
+    0
+  );
+  const totalPossible = scoredSubjectCount * maxPerSubject;
+  const averagePercentage =
+    totalPossible > 0 ? Number(((totalScore / totalPossible) * 100).toFixed(1)) : null;
+
+  return {
+    columnSums: columnSums.map(sum => Number(sum.toFixed(1))),
+    columnCounts,
+    totalScore,
+    scoredSubjectCount,
+    totalPossible,
+    averagePercentage
+  };
+}
+
 export function resolveCustomReportColumnScore(
   column: CustomReportColumn,
   customScores: Record<string, number | null | undefined> | undefined,

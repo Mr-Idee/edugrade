@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  calculateCustomReportOverallTotals,
+  getCustomReportSubjects,
   getCustomReportSectionIds,
   getCustomReportTemplatesForAvailableSections,
   getCustomReportTemplatesForSection,
@@ -41,6 +43,37 @@ test('score-entry report selector can choose any saved sheet with an existing as
     getCustomReportTemplatesForAvailableSections(templates, [2, 3, 4])
       .map(template => template.id),
     ['report-a', 'report-b']
+  );
+});
+
+test('custom report subjects follow only the configured subject IDs and their configured order', () => {
+  const availableSubjects = [
+    { id: 1, name: 'Maths' },
+    { id: 2, name: 'English' },
+    { id: 3, name: 'Further Maths' }
+  ];
+  assert.deepEqual(
+    getCustomReportSubjects({ selectedSubjectIds: [2, 1, 2, 9] }, availableSubjects),
+    [availableSubjects[1], availableSubjects[0]]
+  );
+  assert.deepEqual(getCustomReportSubjects({ selectedSubjectIds: [] }, availableSubjects), []);
+});
+
+test('custom report totals sum entered scores and average only subjects with scores', () => {
+  const columns = [
+    { id: 'ca', header: 'CA', maxScore: 20, sourceKey: 'custom' as const },
+    { id: 'exam', header: 'Exam', maxScore: 80, sourceKey: 'custom' as const }
+  ];
+  assert.deepEqual(
+    calculateCustomReportOverallTotals(columns, [[10, 60], [null, 40], [null, null]]),
+    {
+      columnSums: [10, 100],
+      columnCounts: [1, 2],
+      totalScore: 110,
+      scoredSubjectCount: 2,
+      totalPossible: 200,
+      averagePercentage: 55
+    }
   );
 });
 

@@ -21,6 +21,11 @@ import {
   sortSubjectsByReportOrder
 } from '../utils/reportCardCalculations';
 import {
+  calculateCustomReportOverallTotals,
+  getCustomReportSubjects,
+  resolveCustomReportColumnEntryValue
+} from '../utils/customReportEngine';
+import {
   canPrintReportCards,
   hasAllSubjectsClearance,
   resolveInstitutionLogoUrl,
@@ -222,6 +227,14 @@ export const ReportCardView: React.FC = () => {
     return sortSubjectsByReportOrder(levelSubjects, currentSection.levelType, reportCardSubjectOrder);
   }, [subjects, isSenior, currentSection.levelType, reportCardSubjectOrder]);
 
+  const reportSubjects = useMemo(
+    () =>
+      activeCustomTemplate
+        ? getCustomReportSubjects(activeCustomTemplate, subjects)
+        : applicableSubjects,
+    [activeCustomTemplate, applicableSubjects, subjects]
+  );
+
   // Sorted included terms for cumulative calculation & dynamic columns
   const sortedIncludedTerms = useMemo(() => {
     return [...includedTermsForAnnual].sort((a, b) => a - b);
@@ -301,7 +314,7 @@ export const ReportCardView: React.FC = () => {
         s.termId === currentTerm.id
     );
 
-    const enrolledSubjectScores = applicableSubjects
+    const enrolledSubjectScores = reportSubjects
       .map(sub => {
         const enr = enrollments.find(
           e =>
@@ -322,6 +335,8 @@ export const ReportCardView: React.FC = () => {
                 sub.id,
                 religiousStudiesChoice
               ))
+          : activeCustomTemplate
+          ? true
           : currentSection.levelType === 'JUNIOR'
           ? true
           : enr !== undefined
@@ -685,7 +700,58 @@ export const ReportCardView: React.FC = () => {
 
     const isLastInBatch = index === totalInBatch - 1;
     const customCols = activeCustomTemplate?.columns || [];
-    const customMaxTotalPerSub = customCols.reduce((a, c) => a + (Number(c.maxScore) || 0), 0) || 100;
+    const customMaxTotalPerSub = customCols.reduce(
+      (total, column) => total + (Number(column.maxScore) || 0),
+      0
+    );
+    const customReportRows = activeCustomTemplate
+      ? enrolledSubjectScores.map(row => {
+          const subCustom =
+            activeCustomTemplate.studentCustomScores?.[`${student.id}_${row.subject.id}`] || {};
+          const termRecord = termSubjectRecords.find(
+            record =>
+              record.studentId === student.id &&
+              record.subjectId === row.subject.id &&
+              record.termId === currentTerm.id
+          );
+          const colVals = customCols.map(column => {
+            const value = resolveCustomReportColumnEntryValue(column, subCustom, termRecord);
+            return value === '' ? null : value;
+          });
+          const rowSum = Number(
+            colVals.reduce<number>((total, value) => total + (value ?? 0), 0).toFixed(1)
+          );
+          const hasCustomScores = colVals.some(value => value !== null);
+          const rowPct =
+            hasCustomScores && customMaxTotalPerSub > 0
+              ? Number(((rowSum / customMaxTotalPerSub) * 100).toFixed(1))
+              : null;
+
+          return {
+            row,
+            colVals,
+            rowSum,
+            hasCustomScores,
+            rowPct,
+            rowGrade:
+              rowPct === null
+                ? ''
+                : determineGrade(rowPct, currentSection.levelType, activeScaleBands).grade
+          };
+        })
+      : [];
+    const customTotals = calculateCustomReportOverallTotals(
+      customCols,
+      customReportRows.map(reportRow => reportRow.colVals)
+    );
+    const customOverallGrade =
+      customTotals.averagePercentage === null
+        ? ''
+        : determineGrade(
+            customTotals.averagePercentage,
+            currentSection.levelType,
+            activeScaleBands
+          ).grade;
 
     return (
       <div
@@ -819,34 +885,12 @@ export const ReportCardView: React.FC = () => {
                         {col.header.includes(`(${col.maxScore})`) ? col.header : `${col.header} (${col.maxScore})`}
                       </th>
                     ))}
-                    <th className="py-2 px-2 font-black normal-case">
-                      {termStructure.termTotalHeader} ({customMaxTotalPerSub})
-                    </th>
                     <th className="py-2 px-2 font-black">GRADE</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-900 text-[13px]">
-                  {enrolledSubjectScores.map((row, idx) => {
-                    const customScoresMap = activeCustomTemplate.studentCustomScores || {};
-                    const subCustom = customScoresMap[`${student.id}_${row.subject.id}`] || {};
-                    const colVals = customCols.map(col => {
-                      if (subCustom[col.id] !== undefined) return Number(subCustom[col.id]);
-                      if (col.sourceKey === 'ca1') return row.examRec.ca1Score;
-                      if (col.sourceKey === 'ca2') return row.examRec.ca2Score;
-                      if (col.sourceKey === 'exam') return row.examRec.examScore;
-                      return Number(col.defaultValue || 0);
-                    });
-                    const hasCustomScores = colVals.some(value => value !== null);
-                    const rowSum = Number(
-                      colVals.reduce<number>((total, value) => total + (value ?? 0), 0).toFixed(1)
-                    );
-                    const rowPct =
-                      hasCustomScores && customMaxTotalPerSub > 0
-                        ? Number(((rowSum / customMaxTotalPerSub) * 100).toFixed(1))
-                        : null;
-                    const rowGrade = rowPct === null
-                      ? ''
-                      : determineGrade(rowPct, currentSection.levelType, activeScaleBands).grade;
+                  {customReportRows.map((reportRow, idx) => {
+                    const { row, colVals, hasCustomScores, rowGrade } = reportRow;
                     return (
                       <tr key={row.subject.id} className="divide-x divide-slate-900 font-medium">
                         <td className="py-1.5 px-1 text-center font-mono">{idx + 1}</td>
@@ -858,14 +902,56 @@ export const ReportCardView: React.FC = () => {
                             {formatOptionalScore(v)}
                           </td>
                         ))}
-                        <td className="py-1.5 px-2 text-center font-mono font-black">
-                          {hasCustomScores ? rowSum.toFixed(1) : '—'}
-                        </td>
                         <td className="py-1.5 px-2 text-center font-bold">{rowGrade}</td>
                       </tr>
                     );
                   })}
                 </tbody>
+                <tfoot>
+                  <tr
+                    data-testid={index === 0 ? 'custom-report-column-sums-row' : undefined}
+                    className="border-t-2 border-slate-900 divide-x divide-slate-900 font-bold bg-amber-50/60 text-[11px] text-center"
+                  >
+                    <td colSpan={2} className="py-1.5 px-3 text-left font-black uppercase">
+                      SUM OF SCORES ({subjectCount} SUBJECTS)
+                    </td>
+                    {customCols.map((column, columnIndex) => (
+                      <td key={column.id} className="py-1.5 px-1.5 font-mono">
+                        {customTotals.columnCounts[columnIndex] > 0
+                          ? formatColumnSumOverMax(
+                              customTotals.columnSums[columnIndex],
+                              customTotals.columnCounts[columnIndex],
+                              Number(column.maxScore) || 0
+                            )
+                          : '—'}
+                      </td>
+                    ))}
+                    <td className="py-1.5 px-1.5 font-black text-slate-500">—</td>
+                  </tr>
+                  <tr
+                    data-testid={index === 0 ? 'custom-report-overall-total-row' : undefined}
+                    className="border-t border-slate-900 divide-x divide-slate-900 font-bold bg-slate-100 text-[13px] text-center"
+                  >
+                    {customCols.length > 0 ? (
+                      <>
+                        <td colSpan={2} className="py-2 px-3 text-left font-black uppercase">
+                          STUDENT OVERALL TOTAL
+                        </td>
+                        <td colSpan={customCols.length} className="py-2 px-2 font-mono font-black">
+                          SUM OF SCORES: {customTotals.scoredSubjectCount > 0
+                            ? `${customTotals.totalScore.toFixed(1)} / ${customTotals.totalPossible}`
+                            : '—'}
+                          {' | '}AVERAGE SCORES: {formatOptionalScore(customTotals.averagePercentage)} / 100
+                        </td>
+                        <td className="py-2 px-2 font-black">{customOverallGrade || '—'}</td>
+                      </>
+                    ) : (
+                      <td colSpan={3} className="py-2 px-3 text-left font-black uppercase">
+                        STUDENT OVERALL TOTAL
+                      </td>
+                    )}
+                  </tr>
+                </tfoot>
               </table>
             ) : (
             <table className="w-full text-left border-collapse text-xs">
