@@ -924,7 +924,12 @@ export const ReportCardView: React.FC = () => {
                     className="border-t-2 border-slate-900 divide-x divide-slate-900 font-bold bg-amber-50/60 text-[11px] text-center"
                   >
                     <td colSpan={2} className="py-1.5 px-3 text-left font-black uppercase">
-                      SUM OF SCORES ({subjectCount} SUBJECTS)
+                      <span className="block">SUM OF SCORES ({subjectCount} SUBJECTS)</span>
+                      <span className="block font-mono text-[10px]">
+                        STUDENT OVERALL TOTAL: {customTotals.scoredSubjectCount > 0
+                          ? `${customTotals.totalScore.toFixed(1)} / ${customTotals.totalPossible}`
+                          : '—'}
+                      </span>
                     </td>
                     {customCols.map((column, columnIndex) => (
                       <td key={column.id} className="py-1.5 px-1.5 font-mono">
@@ -938,28 +943,6 @@ export const ReportCardView: React.FC = () => {
                       </td>
                     ))}
                     <td className="py-1.5 px-1.5 font-black text-slate-500">—</td>
-                  </tr>
-                  <tr
-                    data-testid={index === 0 ? 'custom-report-overall-total-row' : undefined}
-                    className="border-t border-slate-900 divide-x divide-slate-900 font-bold bg-slate-100 text-[13px] text-center"
-                  >
-                    {customCols.length > 0 ? (
-                      <>
-                        <td colSpan={2} className="py-2 px-3 text-left font-black uppercase">
-                          STUDENT OVERALL TOTAL
-                        </td>
-                        <td colSpan={customCols.length} className="py-2 px-2 font-mono font-black">
-                          SUM OF SCORES: {customTotals.scoredSubjectCount > 0
-                            ? `${customTotals.totalScore.toFixed(1)} / ${customTotals.totalPossible}`
-                            : '—'}
-                        </td>
-                        <td className="py-2 px-2 font-black">—</td>
-                      </>
-                    ) : (
-                      <td colSpan={3} className="py-2 px-3 text-left font-black uppercase">
-                        STUDENT OVERALL TOTAL
-                      </td>
-                    )}
                   </tr>
                   {customCols.length > 0 && (
                     <tr
