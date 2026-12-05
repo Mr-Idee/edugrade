@@ -1,4 +1,4 @@
-import type { CustomReportColumn, CustomReportTemplate } from '../types';
+import type { CustomReportColumn, CustomReportTemplate, LevelType } from '../types';
 
 interface CustomReportTermRecord {
   ca1Score?: number | null;
@@ -49,6 +49,13 @@ export function getCustomReportSubjects<T extends { id: number }>(
     seenIds.add(id);
     return [subject];
   });
+}
+
+export function isCustomReportSubjectIncluded(
+  levelType: LevelType,
+  enrollment: { isIncluded: boolean } | undefined
+): boolean {
+  return levelType === 'JUNIOR' || enrollment === undefined || enrollment.isIncluded;
 }
 
 export interface CustomReportOverallTotals {

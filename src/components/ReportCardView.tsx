@@ -23,6 +23,7 @@ import {
 import {
   calculateCustomReportOverallTotals,
   getCustomReportSubjects,
+  isCustomReportSubjectIncluded,
   resolveCustomReportColumnEntryValue
 } from '../utils/customReportEngine';
 import {
@@ -335,13 +336,7 @@ export const ReportCardView: React.FC = () => {
                 sub.id,
                 religiousStudiesChoice
               ))
-          : activeCustomTemplate
-          ? true
-          : currentSection.levelType === 'JUNIOR'
-          ? true
-          : enr !== undefined
-          ? enr.isIncluded
-          : true;
+          : isCustomReportSubjectIncluded(currentSection.levelType, enr);
 
         const baseCompScores: Record<number, number | null> = {};
 

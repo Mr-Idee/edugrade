@@ -6,6 +6,7 @@ import {
   getCustomReportSectionIds,
   getCustomReportTemplatesForAvailableSections,
   getCustomReportTemplatesForSection,
+  isCustomReportSubjectIncluded,
   mergeScopedCustomReportScores,
   resolveCustomReportColumnEntryValue,
   resolveCustomReportColumnScore
@@ -57,6 +58,13 @@ test('custom report subjects follow only the configured subject IDs and their co
     [availableSubjects[1], availableSubjects[0]]
   );
   assert.deepEqual(getCustomReportSubjects({ selectedSubjectIds: [] }, availableSubjects), []);
+});
+
+test('custom report subject inclusion matches the official student matrix rules', () => {
+  assert.equal(isCustomReportSubjectIncluded('SENIOR', { isIncluded: false }), false);
+  assert.equal(isCustomReportSubjectIncluded('SENIOR', { isIncluded: true }), true);
+  assert.equal(isCustomReportSubjectIncluded('SENIOR', undefined), true);
+  assert.equal(isCustomReportSubjectIncluded('JUNIOR', { isIncluded: false }), true);
 });
 
 test('custom report totals sum entered scores and average only subjects with scores', () => {

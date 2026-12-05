@@ -19,6 +19,7 @@ import {
   getReportCardGradingScaleDisplay
 } from '../utils/academicCalculations';
 import {
+  isCustomReportSubjectIncluded,
   resolveCustomReportColumnEntryValue,
   resolveCustomReportColumnScore
 } from '../utils/customReportEngine';
@@ -390,11 +391,7 @@ export const CustomReportSheetView: React.FC = () => {
                 sub.id,
                 religiousStudiesChoice
               ))
-          : isJunior
-          ? true
-          : enr
-          ? enr.isIncluded
-          : true;
+          : isCustomReportSubjectIncluded(levelType, enr);
       })
       .map(sub => {
         const rec = termSubjectRecords.find(
