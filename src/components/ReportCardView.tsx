@@ -709,7 +709,7 @@ export const ReportCardView: React.FC = () => {
             <Palette className="w-3.5 h-3.5" />
             <span className="min-w-0 break-words">
               {activeCustomTemplate
-                ? `CUSTOM REPORT CARD: ${activeCustomTemplate.title}`
+                ? `ASSESSMENT REPORT CARD: ${activeCustomTemplate.title}`
                 : 'OFFICIAL REPORT CARD SHEET'}
             </span>
           </span>
