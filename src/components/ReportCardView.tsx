@@ -747,6 +747,22 @@ export const ReportCardView: React.FC = () => {
             currentSection.levelType,
             activeScaleBands
           ).grade;
+    const reportOverallGrade = activeCustomTemplate ? customOverallGrade : activeOverallGrade;
+    const principalRemarkKey =
+      `${student.id}-${currentTerm.id}-${activeReportType}-${reportOverallGrade}`;
+    const reportPrincipalRemarksOptions = activeCustomTemplate
+      ? getRecommendedComments(reportOverallGrade || 'C', 'PRINCIPAL', commentBank)
+      : principalRemarksOptions;
+    const reportPrincipalRemark = activeCustomTemplate
+      ? customRemarkEdits[principalRemarkKey] !== undefined
+        ? customRemarkEdits[principalRemarkKey]
+        : getAutoCommentForGrade(
+            reportOverallGrade || 'C',
+            'PRINCIPAL',
+            commentBank,
+            student.id
+          )
+      : remarkText;
 
     return (
       <div
@@ -1438,7 +1454,7 @@ export const ReportCardView: React.FC = () => {
           <div className="mt-3 border border-slate-900">
             <div className="bg-[#1c4e80] text-white px-3 py-1.5 flex justify-between items-center text-xs font-bold uppercase">
               <span>PRINCIPAL&apos;S EXECUTIVE REMARKS &amp; ASSESSMENT</span>
-              <span className="font-black text-sm">Grade {activeOverallGrade || 'C'}</span>
+              <span className="font-black text-sm">Grade {reportOverallGrade || 'C'}</span>
             </div>
 
             <div className="p-3 bg-white text-xs text-slate-800 min-h-[46px] relative space-y-2">
@@ -1446,7 +1462,7 @@ export const ReportCardView: React.FC = () => {
                 data-testid={index === 0 ? 'report-remark-display' : undefined}
                 className="font-medium text-slate-900"
               >
-                {remarkText}
+                {reportPrincipalRemark}
               </p>
 
               {/* Inline Editable Comment Input & Comment Bank Auto-Generator (Hidden on Print) */}
@@ -1454,7 +1470,7 @@ export const ReportCardView: React.FC = () => {
                 <div className="print:hidden pt-2 border-t border-slate-100 space-y-1.5">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                     <span className="text-slate-500 font-semibold">
-                      Auto-generated for Grade <strong>{activeOverallGrade || 'C'}</strong> (Edit below to insert extra information):
+                      Auto-generated for Grade <strong>{reportOverallGrade || 'C'}</strong> (Edit below to insert extra information):
                     </span>
                     <div className="flex items-center space-x-3">
                       <button
@@ -1462,15 +1478,14 @@ export const ReportCardView: React.FC = () => {
                         data-testid={index === 0 ? 'report-auto-comment-btn' : undefined}
                         onClick={() => {
                           const autoText = getAutoCommentForGrade(
-                            activeOverallGrade || 'C',
+                            reportOverallGrade || 'C',
                             'PRINCIPAL',
                             commentBank,
                             student.id
                           );
-                          const rKey = `${student.id}-${currentTerm.id}-${activeReportType}-${activeOverallGrade}`;
                           setCustomRemarkEdits(prev => {
                             const next = { ...prev };
-                            delete next[rKey];
+                            delete next[principalRemarkKey];
                             return next;
                           });
                           updateRemarks(student.id, autoText, undefined);
@@ -1478,18 +1493,20 @@ export const ReportCardView: React.FC = () => {
                         className="text-emerald-700 hover:text-emerald-900 font-bold cursor-pointer"
                         title="Restore Grade-Matched Comment from Comment Bank"
                       >
-                        Auto-Generate by Grade ({activeOverallGrade || 'C'})
+                        Auto-Generate by Grade ({reportOverallGrade || 'C'})
                       </button>
                       <button
                         type="button"
                         onClick={() => {
                           const rand =
-                            principalRemarksOptions[
-                              Math.floor(Math.random() * principalRemarksOptions.length)
+                            reportPrincipalRemarksOptions[
+                              Math.floor(Math.random() * reportPrincipalRemarksOptions.length)
                             ];
                           if (rand) {
-                            const rKey = `${student.id}-${currentTerm.id}-${activeReportType}-${activeOverallGrade}`;
-                            setCustomRemarkEdits(prev => ({ ...prev, [rKey]: rand }));
+                            setCustomRemarkEdits(prev => ({
+                              ...prev,
+                              [principalRemarkKey]: rand
+                            }));
                             updateRemarks(student.id, rand, undefined);
                           }
                         }}
@@ -1505,11 +1522,13 @@ export const ReportCardView: React.FC = () => {
                     type="text"
                     aria-label="Edit Principal Executive Remark"
                     data-testid={index === 0 ? 'report-editable-remark-input' : undefined}
-                    value={remarkText}
+                    value={reportPrincipalRemark}
                     onChange={e => {
                       const val = e.target.value;
-                      const rKey = `${student.id}-${currentTerm.id}-${activeReportType}-${activeOverallGrade}`;
-                      setCustomRemarkEdits(prev => ({ ...prev, [rKey]: val }));
+                      setCustomRemarkEdits(prev => ({
+                        ...prev,
+                        [principalRemarkKey]: val
+                      }));
                       updateRemarks(student.id, val, undefined);
                     }}
                     placeholder="Edit or insert additional remarks for this student..."

@@ -1,4 +1,10 @@
-import { LevelType, ReportCardSubjectOrder, Subject } from '../types/index';
+import {
+  AssessmentComponent,
+  CaSubScoreDetails,
+  LevelType,
+  ReportCardSubjectOrder,
+  Subject
+} from '../types/index';
 
 export function averageAvailableScores(scores: Array<number | null | undefined>): number | null {
   const enteredScores = scores.filter((score): score is number => score !== null && score !== undefined);
@@ -27,6 +33,44 @@ export function sortSubjectsByReportOrder(
       return left.originalIndex - right.originalIndex;
     })
     .map(entry => entry.subject);
+}
+
+export function getAssessmentComponentsForTerm(
+  components: AssessmentComponent[],
+  level: LevelType,
+  termId: number
+): AssessmentComponent[] {
+  const termComponents = components.filter(
+    component => component.levelType === level && component.termId === termId
+  );
+  return termComponents.length > 0
+    ? termComponents
+    : components.filter(component => component.levelType === level && component.termId === 1);
+}
+
+export function getTermSpecificComponentScore(
+  component: AssessmentComponent,
+  selectedTermId: number,
+  termDetails: CaSubScoreDetails | undefined,
+  storedScore: number | null | undefined
+): number | null {
+  const detailKeyByCode: Partial<Record<string, keyof CaSubScoreDetails>> = {
+    CW: 'cw',
+    QZ: 'qz',
+    ASS: 'ass',
+    PJ: 'pj',
+    TEST: 'test'
+  };
+  const detailKey = detailKeyByCode[component.shortCode.toUpperCase()];
+  if (
+    termDetails &&
+    detailKey &&
+    Object.prototype.hasOwnProperty.call(termDetails, detailKey)
+  ) {
+    return termDetails[detailKey] ?? null;
+  }
+  if (selectedTermId !== 1 && component.termId !== selectedTermId) return null;
+  return storedScore ?? null;
 }
 
 export function moveSubjectInOrder(

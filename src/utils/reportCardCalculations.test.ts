@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   averageAvailableScores,
+  getAssessmentComponentsForTerm,
+  getTermSpecificComponentScore,
   moveSubjectInOrder,
   sortSubjectsByReportOrder
 } from './reportCardCalculations.ts';
@@ -26,6 +28,37 @@ test('sortSubjectsByReportOrder applies level order and leaves newly added subje
     [2, 1]
   );
   assert.deepEqual(sortSubjectsByReportOrder(subjects, 'SENIOR', order).map(subject => subject.id), [3, 1, 2]);
+});
+
+test('getAssessmentComponentsForTerm selects only the chosen term or the shared first-term layout', () => {
+  const components = [
+    { id: 1, termId: 1, levelType: 'SENIOR' as const, name: 'Quiz', shortCode: 'QZ', maxScore: 3, weightOrder: 1 },
+    { id: 2, termId: 2, levelType: 'SENIOR' as const, name: 'Quiz', shortCode: 'QZ', maxScore: 3, weightOrder: 1 },
+    { id: 3, termId: 2, levelType: 'JUNIOR' as const, name: 'Quiz', shortCode: 'QZ', maxScore: 5, weightOrder: 1 }
+  ];
+
+  assert.deepEqual(getAssessmentComponentsForTerm(components, 'SENIOR', 2), [components[1]]);
+  assert.deepEqual(getAssessmentComponentsForTerm(components, 'SENIOR', 3), [components[0]]);
+  assert.deepEqual(getAssessmentComponentsForTerm(components, 'JUNIOR', 2), [components[2]]);
+});
+
+test('getTermSpecificComponentScore does not fall back to another term and keeps blank details blank', () => {
+  const sharedTermOneComponent = {
+    id: 1,
+    termId: 1,
+    levelType: 'SENIOR' as const,
+    name: 'Quiz',
+    shortCode: 'QZ',
+    maxScore: 3,
+    weightOrder: 1
+  };
+  const termTwoComponent = { ...sharedTermOneComponent, id: 2, termId: 2 };
+
+  assert.equal(getTermSpecificComponentScore(sharedTermOneComponent, 2, undefined, 12), null);
+  assert.equal(getTermSpecificComponentScore(sharedTermOneComponent, 2, { qz: 0 }, 12), 0);
+  assert.equal(getTermSpecificComponentScore(sharedTermOneComponent, 2, { qz: 2 }, 12), 2);
+  assert.equal(getTermSpecificComponentScore(termTwoComponent, 2, undefined, 1.5), 1.5);
+  assert.equal(getTermSpecificComponentScore(sharedTermOneComponent, 1, undefined, 3), 3);
 });
 
 test('moveSubjectInOrder moves a dragged item to the drop target without losing other subjects', () => {

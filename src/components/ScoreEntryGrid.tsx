@@ -34,6 +34,10 @@ import {
   isReligiousStudiesSubject
 } from '../utils/subjectDisplay';
 import {
+  getAssessmentComponentsForTerm,
+  getTermSpecificComponentScore
+} from '../utils/reportCardCalculations';
+import {
   Search,
   CheckCircle2,
   XCircle,
@@ -56,6 +60,36 @@ import {
 } from 'lucide-react';
 import { CsvImportExportModal } from './CsvImportExportModal';
 import { StudentEditModal } from './StudentEditModal';
+
+const TERM_COLOR_CLASSES: Record<number, {
+  selectedButton: string;
+  unselectedButton: string;
+  scoreBorder: string;
+  emptyScoreBackground: string;
+  focusBorderAndRing: string;
+}> = {
+  1: {
+    selectedButton: 'bg-rose-300 text-rose-950 shadow-md scale-[1.02]',
+    unselectedButton: 'text-rose-200 hover:text-white hover:bg-rose-900/50',
+    scoreBorder: 'border-rose-300',
+    emptyScoreBackground: 'bg-rose-50/40',
+    focusBorderAndRing: 'focus:border-rose-500 focus:ring-rose-500/30'
+  },
+  2: {
+    selectedButton: 'bg-amber-400 text-amber-950 shadow-md scale-[1.02]',
+    unselectedButton: 'text-amber-200 hover:text-white hover:bg-amber-900/50',
+    scoreBorder: 'border-amber-400',
+    emptyScoreBackground: 'bg-amber-50/40',
+    focusBorderAndRing: 'focus:border-amber-500 focus:ring-amber-500/30'
+  },
+  3: {
+    selectedButton: 'bg-emerald-700 text-white shadow-md scale-[1.02]',
+    unselectedButton: 'text-emerald-200 hover:text-white hover:bg-emerald-900/50',
+    scoreBorder: 'border-emerald-700',
+    emptyScoreBackground: 'bg-emerald-50/40',
+    focusBorderAndRing: 'focus:border-emerald-700 focus:ring-emerald-700/30'
+  }
+};
 
 interface ScoreEntryGridProps {
   onViewReportCard: (studentId: number) => void;
@@ -181,6 +215,7 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
   const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   const isSenior = currentSection.levelType === 'SENIOR';
+  const activeTermColorClasses = TERM_COLOR_CLASSES[currentTerm.id] || TERM_COLOR_CLASSES[2];
   const maxCa = isSenior ? 30.0 : 40.0;
   const maxCaDivided = isSenior ? 15.0 : 20.0;
   const maxExam = isSenior ? 70.0 : 60.0;
@@ -255,10 +290,14 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
       ? religiousStudiesChoicesForCurrentSubject[0]
       : undefined;
 
-  // Components for this section's level
+  // Use the selected term's components, falling back to the shared first-term layout.
   const activeComponents = useMemo(() => {
-    return assessmentComponents.filter(c => c.levelType === currentSection.levelType);
-  }, [assessmentComponents, currentSection]);
+    return getAssessmentComponentsForTerm(
+      assessmentComponents,
+      currentSection.levelType,
+      currentTerm.id
+    );
+  }, [assessmentComponents, currentSection.levelType, currentTerm.id]);
 
   const availableClassSectionIds = useMemo(
     () => classSections.map(section => section.id),
@@ -508,30 +547,30 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
     }
   };
 
+  const getScoreCellKey = (studentId: number, componentId: number) =>
+    `${currentTerm.id}-${studentId}-${componentId}`;
+
   // Read score value for a student, subject, and component
   // Term-aware: Term 1 reads base scores or term-adjusted; Term Subject Records store per-term details
   const getScoreValue = (studentId: number, componentId: number): number | null => {
-    // Check if there is a term-specific override in termSubjectRecords for Term 2 or 3
-    if (currentTerm.id !== 1) {
-      const rec = termSubjectRecords.find(
-        r => r.studentId === studentId && r.subjectId === currentSubject.id && r.termId === currentTerm.id
-      );
-      if (rec && rec.ca1Details) {
-        const comp = activeComponents.find(c => c.id === componentId);
-        if (comp) {
-          const code = comp.shortCode.toUpperCase();
-          if (code === 'CW' && rec.ca1Details.cw !== undefined) return rec.ca1Details.cw;
-          if (code === 'QZ' && rec.ca1Details.qz !== undefined) return rec.ca1Details.qz;
-          if (code === 'ASS' && rec.ca1Details.ass !== undefined) return rec.ca1Details.ass;
-          if (code === 'PJ' && rec.ca1Details.pj !== undefined) return rec.ca1Details.pj;
-          if (code === 'TEST' && rec.ca1Details.test !== undefined) return rec.ca1Details.test;
-        }
-      }
-    }
+    const component = activeComponents.find(item => item.id === componentId);
+    if (!component) return null;
+
+    const termRecord = termSubjectRecords.find(
+      record =>
+        record.studentId === studentId &&
+        record.subjectId === currentSubject.id &&
+        record.termId === currentTerm.id
+    );
     const found = scores.find(
       s => s.studentId === studentId && s.subjectId === currentSubject.id && s.componentId === componentId
     );
-    return found !== undefined && found.score !== null ? found.score : null;
+    return getTermSpecificComponentScore(
+      component,
+      currentTerm.id,
+      termRecord?.ca1Details,
+      found?.score
+    );
   };
 
   // Check if subject is included for this student (Junior: all subjects are Core!)
@@ -615,7 +654,7 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
     const comp = activeComponents.find(c => c.id === componentId);
     if (!comp) return;
 
-    const cellKey = `${studentId}-${componentId}`;
+    const cellKey = getScoreCellKey(studentId, componentId);
 
     // If cell is cleared (empty), store null (missing score) — NOT 0!
     if (rawInput.trim() === '') {
@@ -719,7 +758,7 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
     const targetStudent = filteredStudents[targetStudentIdx];
     const targetComp = activeComponents[targetCompIdx];
     if (targetStudent && targetComp) {
-      const refKey = `${targetStudent.id}-${targetComp.id}`;
+      const refKey = getScoreCellKey(targetStudent.id, targetComp.id);
       const el = inputRefs.current[refKey];
       if (el) {
         el.focus();
@@ -979,6 +1018,7 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
               <div className="grid w-full grid-cols-3 gap-1 rounded-xl border border-slate-700 bg-slate-800/90 p-1">
                 {terms.map(t => {
                   const isSelected = currentTerm.id === t.id;
+                  const termColorClasses = TERM_COLOR_CLASSES[t.id] || TERM_COLOR_CLASSES[2];
                   return (
                     <button
                       key={t.id}
@@ -986,8 +1026,8 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
                       onClick={() => setCurrentTerm(t)}
                       className={`min-w-0 break-words rounded-lg px-1.5 py-2 text-center text-[clamp(0.625rem,2.4vw,0.875rem)] font-black transition-all cursor-pointer sm:px-3 ${
                         isSelected
-                          ? 'bg-amber-400 text-slate-950 shadow-md scale-[1.02]'
-                          : 'text-slate-300 hover:text-white hover:bg-slate-700/60'
+                          ? termColorClasses.selectedButton
+                          : termColorClasses.unselectedButton
                       }`}
                     >
                       {t.name} TERM
@@ -1470,7 +1510,7 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                       {activeComponents.map((comp) => {
                         const val = getScoreValue(st.id, comp.id);
-                        const cellKey = `${st.id}-${comp.id}`;
+                        const cellKey = getScoreCellKey(st.id, comp.id);
                         const err = validationErrors[cellKey];
                         return (
                           <div key={comp.id} className="bg-slate-50 p-2 rounded-xl border border-slate-200">
@@ -1486,13 +1526,14 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
                               disabled={!included}
                               value={val !== null ? val : ''}
                               onChange={(e) => handleScoreChange(st.id, comp.id, e.target.value)}
-                              placeholder="-"
                               className={`w-full min-h-[40px] px-2.5 py-1.5 text-center font-mono font-bold rounded-lg border text-sm ${
                                 err
                                   ? 'border-rose-500 bg-rose-50 text-rose-900'
-                                  : val === null
-                                  ? 'border-amber-300 bg-amber-50/40 text-slate-900'
-                                  : 'border-slate-300 bg-white text-slate-900'
+                                  : `${activeTermColorClasses.scoreBorder} ${
+                                      val === null
+                                        ? `${activeTermColorClasses.emptyScoreBackground} text-slate-900`
+                                        : 'bg-white text-slate-900'
+                                    }`
                               }`}
                             />
                             {err && <div className="text-[10px] text-rose-600 font-bold mt-0.5">{err}</div>}
@@ -1680,7 +1721,7 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
                       {/* Component Score Inputs */}
                       {activeComponents.map((comp, cIdx) => {
                         const val = getScoreValue(st.id, comp.id);
-                        const cellKey = `${st.id}-${comp.id}`;
+                        const cellKey = getScoreCellKey(st.id, comp.id);
                         const err = validationErrors[cellKey];
 
                         return (
@@ -1699,11 +1740,12 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
                                 className={`w-20 px-2 py-1.5 text-center font-mono font-bold rounded-lg border text-xs sm:text-sm transition-all focus:outline-none focus:ring-2 ${
                                   err
                                     ? 'border-rose-500 bg-rose-50 text-rose-900 focus:ring-rose-500'
-                                    : val === null
-                                    ? 'border-amber-300 bg-amber-50/40 text-slate-900 focus:border-indigo-500 focus:ring-indigo-500/30'
-                                    : 'border-slate-300 bg-white text-slate-900 focus:border-indigo-500 focus:ring-indigo-500/30'
+                                    : `${activeTermColorClasses.scoreBorder} ${
+                                        val === null
+                                          ? `${activeTermColorClasses.emptyScoreBackground} text-slate-900`
+                                          : 'bg-white text-slate-900'
+                                      } ${activeTermColorClasses.focusBorderAndRing}`
                                 }`}
-                                placeholder="-"
                               />
                               {err && (
                                 <span className="text-[9px] text-rose-600 font-bold mt-0.5 flex items-center">
@@ -2208,10 +2250,9 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
                     step="0.5"
                     min="0"
                     max={maxExam}
-                    placeholder="—"
                     value={modalExam}
                     onChange={(e) => setModalExam(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-lg font-mono font-bold text-center focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className={`w-full px-3 py-2 border ${activeTermColorClasses.scoreBorder} rounded-xl text-lg font-mono font-bold text-center focus:outline-none focus:ring-2 ${activeTermColorClasses.focusBorderAndRing}`}
                     autoFocus
                   />
                 </div>
@@ -2225,10 +2266,9 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
                         step="0.5"
                         min="0"
                         max={isSenior ? 3 : 5}
-                        placeholder="—"
                         value={modalQz}
                         onChange={(e) => setModalQz(e.target.value)}
-                        className="w-20 px-2 py-1 text-center font-mono font-bold bg-white border border-slate-300 rounded-lg text-xs"
+                        className={`w-20 px-2 py-1 text-center font-mono font-bold bg-white border ${activeTermColorClasses.scoreBorder} rounded-lg text-xs`}
                       />
                       <span className="text-xs text-slate-400">/ {isSenior ? 3 : 5}</span>
                     </div>
@@ -2242,10 +2282,9 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
                         step="0.5"
                         min="0"
                         max={isSenior ? 2 : 5}
-                        placeholder="—"
                         value={modalCw}
                         onChange={(e) => setModalCw(e.target.value)}
-                        className="w-20 px-2 py-1 text-center font-mono font-bold bg-white border border-slate-300 rounded-lg text-xs"
+                        className={`w-20 px-2 py-1 text-center font-mono font-bold bg-white border ${activeTermColorClasses.scoreBorder} rounded-lg text-xs`}
                       />
                       <span className="text-xs text-slate-400">/ {isSenior ? 2 : 5}</span>
                     </div>
@@ -2259,10 +2298,9 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
                         step="0.5"
                         min="0"
                         max={5}
-                        placeholder="—"
                         value={modalAss}
                         onChange={(e) => setModalAss(e.target.value)}
-                        className="w-20 px-2 py-1 text-center font-mono font-bold bg-white border border-slate-300 rounded-lg text-xs"
+                        className={`w-20 px-2 py-1 text-center font-mono font-bold bg-white border ${activeTermColorClasses.scoreBorder} rounded-lg text-xs`}
                       />
                       <span className="text-xs text-slate-400">/ 5</span>
                     </div>
@@ -2277,10 +2315,9 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
                           step="0.5"
                           min="0"
                           max={5}
-                          placeholder="—"
                           value={modalPj}
                           onChange={(e) => setModalPj(e.target.value)}
-                          className="w-20 px-2 py-1 text-center font-mono font-bold bg-white border border-slate-300 rounded-lg text-xs"
+                          className={`w-20 px-2 py-1 text-center font-mono font-bold bg-white border ${activeTermColorClasses.scoreBorder} rounded-lg text-xs`}
                         />
                         <span className="text-xs text-slate-400">/ 5</span>
                       </div>
@@ -2295,10 +2332,9 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
                         step="0.5"
                         min="0"
                         max={20}
-                        placeholder="—"
                         value={modalTest}
                         onChange={(e) => setModalTest(e.target.value)}
-                        className="w-20 px-2 py-1 text-center font-mono font-bold bg-white border border-slate-300 rounded-lg text-xs"
+                        className={`w-20 px-2 py-1 text-center font-mono font-bold bg-white border ${activeTermColorClasses.scoreBorder} rounded-lg text-xs`}
                       />
                       <span className="text-xs text-slate-400">/ 20</span>
                     </div>
