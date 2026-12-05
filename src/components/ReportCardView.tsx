@@ -971,7 +971,7 @@ export const ReportCardView: React.FC = () => {
                       </td>
                       <td colSpan={customCols.length} className="py-2 px-2 font-mono">
                         <span className="text-[14px] font-bold">
-                          {formatOptionalScore(customTotals.averagePercentage)}% 
+                          {formatOptionalScore(customTotals.averagePercentage)} % 
                         </span>
                       </td>
                       <td className="py-2 px-2 font-black">{customOverallGrade || '—'}</td>
