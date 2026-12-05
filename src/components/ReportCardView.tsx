@@ -952,9 +952,8 @@ export const ReportCardView: React.FC = () => {
                           SUM OF SCORES: {customTotals.scoredSubjectCount > 0
                             ? `${customTotals.totalScore.toFixed(1)} / ${customTotals.totalPossible}`
                             : '—'}
-                          {' | '}AVERAGE SCORES: {formatOptionalScore(customTotals.averagePercentage)} / 100
                         </td>
-                        <td className="py-2 px-2 font-black">{customOverallGrade || '—'}</td>
+                        <td className="py-2 px-2 font-black">—</td>
                       </>
                     ) : (
                       <td colSpan={3} className="py-2 px-3 text-left font-black uppercase">
@@ -962,6 +961,22 @@ export const ReportCardView: React.FC = () => {
                       </td>
                     )}
                   </tr>
+                  {customCols.length > 0 && (
+                    <tr
+                      data-testid={index === 0 ? 'custom-report-average-row' : undefined}
+                      className="border-t border-slate-900 divide-x divide-slate-900 font-bold bg-slate-100 text-[13px] text-center"
+                    >
+                      <td colSpan={2} className="py-2 px-3 text-left font-black uppercase">
+                        AVERAGE SCORES
+                      </td>
+                      <td colSpan={customCols.length} className="py-2 px-2 font-mono">
+                        <span className="text-[14px] font-bold">
+                          {formatOptionalScore(customTotals.averagePercentage)} / 100
+                        </span>
+                      </td>
+                      <td className="py-2 px-2 font-black">{customOverallGrade || '—'}</td>
+                    </tr>
+                  )}
                 </tfoot>
               </table>
             ) : (
