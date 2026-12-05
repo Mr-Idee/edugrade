@@ -86,6 +86,7 @@ import { CustomReportSheetView } from './CustomReportSheetView';
 import { AcademicHistoryExplorer } from './AcademicHistoryExplorer';
 import { downloadMasterDirectoriesPdf } from '../utils/pdfGenerator';
 import { moveSubjectInOrder, sortSubjectsByReportOrder } from '../utils/reportCardCalculations';
+import { getCurrentReportDate } from '../utils/reportDate';
 
 interface MasterManagementProps {
   initialSubTab?: 'school' | 'teachers' | 'classes' | 'subjects' | 'students' | 'weights' | 'custom_report' | 'academic_history' | 'comments' | 'backup' | 'update' | 'database';
@@ -574,7 +575,6 @@ export const MasterManagement: React.FC<MasterManagementProps> = ({ initialSubTa
   const [schoolLogoUrl, setSchoolLogoUrl] = useState(resolveInstitutionLogoUrl(schoolProfile.logoUrl));
   const [principalName, setPrincipalName] = useState(schoolProfile.principalName || 'Principal');
   const [formTeacherName, setFormTeacherName] = useState(schoolProfile.formTeacherName || 'Class Teacher 4');
-  const [reportDate, setReportDate] = useState(schoolProfile.reportDate);
   const [sessionName, setSessionName] = useState(currentSession.name);
   const [schoolSavedNotice, setSchoolSavedNotice] = useState(false);
 
@@ -928,7 +928,7 @@ export const MasterManagement: React.FC<MasterManagementProps> = ({ initialSubTa
       logoUrl: schoolLogoUrl.trim(),
       principalName: principalName.trim(),
       formTeacherName: formTeacherName.trim(),
-      reportDate: reportDate.trim(),
+      reportDate: getCurrentReportDate(),
       currentSession: sessionName.trim()
     });
 
@@ -1397,11 +1397,12 @@ export const MasterManagement: React.FC<MasterManagementProps> = ({ initialSubTa
                 <label className="block font-bold text-slate-700 uppercase mb-1 text-[11px]">Report Card Issue Date</label>
                 <input
                   type="text"
-                  value={reportDate}
-                  onChange={(e) => setReportDate(e.target.value)}
+                  value={getCurrentReportDate()}
+                  readOnly
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                  placeholder="e.g. 27/10/2026"
+                  aria-describedby="report-date-note"
                 />
+                <p id="report-date-note" className="mt-1 text-xs text-slate-500">Automatically set to today&apos;s date.</p>
               </div>
 
               <div className="sm:col-span-2">

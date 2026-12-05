@@ -20,6 +20,7 @@ import {
   averageAvailableScores,
   sortSubjectsByReportOrder
 } from '../utils/reportCardCalculations';
+import { getCurrentReportDate } from '../utils/reportDate';
 import {
   calculateCustomReportOverallTotals,
   getCustomReportSubjects,
@@ -1571,7 +1572,7 @@ export const ReportCardView: React.FC = () => {
 
             <div>
               <span>Report Date: </span>
-              <span className="font-mono font-normal ml-1">{schoolProfile.reportDate}</span>
+              <span className="font-mono font-normal ml-1">{getCurrentReportDate()}</span>
             </div>
           </div>
         </div>

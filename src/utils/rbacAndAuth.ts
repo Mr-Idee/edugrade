@@ -6,6 +6,7 @@
 import { UserRole, LevelType, GradingScale, AssessmentComponent, Subject, Student, StudentTestimonial, User } from '../types/index';
 import { SENIOR_GRADING_SCALES, JUNIOR_GRADING_SCALES } from './academicCalculations';
 import { getSubjectDisplayName } from './subjectDisplay';
+import { getCurrentReportDate } from './reportDate';
 
 export type AppTab =
   | 'home'
@@ -1172,7 +1173,7 @@ export function generateStudentTestimonialRecord(params: {
         ? `20${sessionName.split('/')[1]}`
         : sessionName.split('/')[1]
       : '2027',
-    issueDate = schoolProfile?.reportDate || new Date().toLocaleDateString('en-GB')
+    issueDate = getCurrentReportDate()
   } = params;
 
   let academicAbility = 'GOOD';

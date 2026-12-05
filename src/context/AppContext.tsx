@@ -98,6 +98,7 @@ import {
   canManageStaffAuth,
   hasAllSubjectsClearance
 } from '../utils/rbacAndAuth';
+import { getCurrentReportDate } from '../utils/reportDate';
 import {
   findTeacherForUser,
   getStaffVisibleToUser,
@@ -773,7 +774,7 @@ const defaultSchoolProfile: SchoolProfile = {
   logoUrl: DEFAULT_INSTITUTION_LOGO_DATA_URI,
   principalName: 'Principal',
   formTeacherName: 'Class Teacher 4',
-  reportDate: '27/10/2026',
+  reportDate: getCurrentReportDate(),
   currentSession: '2026/27',
   currentTerm: 'FIRST'
 };
@@ -793,6 +794,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return {
           ...defaultSchoolProfile,
           ...parsed,
+          reportDate: getCurrentReportDate(),
           motto: parsed.motto || defaultSchoolProfile.motto,
           address: parsed.address || defaultSchoolProfile.address,
           phone: parsed.phone || defaultSchoolProfile.phone,
@@ -802,6 +804,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     return defaultSchoolProfile;
   });
+
+  useEffect(() => {
+    const refreshReportDate = () => {
+      const reportDate = getCurrentReportDate();
+      setSchoolProfile(prev => prev.reportDate === reportDate ? prev : { ...prev, reportDate });
+    };
+
+    refreshReportDate();
+    const intervalId = window.setInterval(refreshReportDate, 60_000);
+    return () => window.clearInterval(intervalId);
+  }, []);
 
   // Sessions & Terms
   const [sessions, setSessions] = useState<AcademicSession[]>(() => {
@@ -1618,7 +1631,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Update School Profile (and update institutionName on the current active session)
   const updateSchoolProfile = useCallback((profile: Partial<SchoolProfile>) => {
     setSchoolProfile(prev => {
-      const next = { ...prev, ...profile };
+      const next = { ...prev, ...profile, reportDate: getCurrentReportDate() };
       if (profile.name) {
         setSessions(prevSessions =>
           prevSessions.map(s => (s.isCurrent ? { ...s, institutionName: profile.name } : s))
