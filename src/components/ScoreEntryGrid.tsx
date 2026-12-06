@@ -775,6 +775,8 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
   };
 
   const handleOpenScoreModal = (student: Student, caType: 'ca1' | 'ca2' | 'exam') => {
+    if (!isSubjectIncluded(student.id)) return;
+
     const existingRec = termSubjectRecords.find(
       r => r.studentId === student.id && r.subjectId === currentSubject.id && r.termId === currentTerm.id
     );
@@ -831,6 +833,11 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
   const handleSaveModalScore = (e: React.FormEvent) => {
     e.preventDefault();
     if (!subScoreModal) return;
+
+    if (!isSubjectIncluded(subScoreModal.student.id)) {
+      setSubScoreModal(null);
+      return;
+    }
 
     const parseOptionalScore = (raw: string, max: number): number | null => {
       if (raw.trim() === '') return null;
@@ -1389,7 +1396,7 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
             return (
               <div
                 key={`mob-${st.id}`}
-                className={`p-4 space-y-3 ${ledgerMode !== 'custom_report' && !included ? 'bg-slate-50/80 opacity-75' : 'bg-white'}`}
+                className={`p-4 space-y-3 ${ledgerMode !== 'custom_report' && !included ? 'bg-slate-50' : 'bg-white'}`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
@@ -1513,7 +1520,7 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
                         const cellKey = getScoreCellKey(st.id, comp.id);
                         const err = validationErrors[cellKey];
                         return (
-                          <div key={comp.id} className="bg-slate-50 p-2 rounded-xl border border-slate-200">
+                          <div key={comp.id} className={`p-2 rounded-xl border ${included ? 'bg-slate-50 border-slate-200' : 'bg-slate-100 border-slate-200'}`}>
                             <label className="block text-[10px] font-bold text-slate-600 uppercase mb-1">
                               {comp.shortCode} <span className="text-slate-400">(/{comp.maxScore})</span>
                             </label>
@@ -1527,7 +1534,9 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
                               value={val !== null ? val : ''}
                               onChange={(e) => handleScoreChange(st.id, comp.id, e.target.value)}
                               className={`w-full min-h-[40px] px-2.5 py-1.5 text-center font-mono font-bold rounded-lg border text-sm ${
-                                err
+                                !included
+                                  ? 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'
+                                  : err
                                   ? 'border-rose-500 bg-rose-50 text-rose-900'
                                   : `${activeTermColorClasses.scoreBorder} ${
                                       val === null
@@ -1536,7 +1545,7 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
                                     }`
                               }`}
                             />
-                            {err && <div className="text-[10px] text-rose-600 font-bold mt-0.5">{err}</div>}
+                            {included && err && <div className="text-[10px] text-rose-600 font-bold mt-0.5">{err}</div>}
                           </div>
                         );
                       })}
@@ -1566,26 +1575,29 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
                   <div className="grid grid-cols-3 gap-2 text-center">
                     <button
                       type="button"
+                      disabled={!included}
                       onClick={() => handleOpenScoreModal(st, 'ca1')}
-                      className="p-2.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-950"
+                      className={`p-2.5 rounded-xl border ${included ? 'bg-blue-50 border-blue-200 text-blue-950' : 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'}`}
                     >
-                      <div className="text-[10px] font-bold uppercase text-blue-600">CA 1 (/{maxCa})</div>
+                      <div className={`text-[10px] font-bold uppercase ${included ? 'text-blue-600' : 'text-slate-400'}`}>CA 1 (/{maxCa})</div>
                       <div className="text-sm font-mono font-black mt-0.5">{rec.ca1Score.toFixed(1)}</div>
                     </button>
                     <button
                       type="button"
+                      disabled={!included}
                       onClick={() => handleOpenScoreModal(st, 'ca2')}
-                      className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-950"
+                      className={`p-2.5 rounded-xl border ${included ? 'bg-emerald-50 border-emerald-200 text-emerald-950' : 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'}`}
                     >
-                      <div className="text-[10px] font-bold uppercase text-emerald-600">CA 2 (/{maxCa})</div>
+                      <div className={`text-[10px] font-bold uppercase ${included ? 'text-emerald-600' : 'text-slate-400'}`}>CA 2 (/{maxCa})</div>
                       <div className="text-sm font-mono font-black mt-0.5">{rec.ca2Score.toFixed(1)}</div>
                     </button>
                     <button
                       type="button"
+                      disabled={!included}
                       onClick={() => handleOpenScoreModal(st, 'exam')}
-                      className="p-2.5 rounded-xl bg-purple-50 border border-purple-200 text-purple-950"
+                      className={`p-2.5 rounded-xl border ${included ? 'bg-purple-50 border-purple-200 text-purple-950' : 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'}`}
                     >
-                      <div className="text-[10px] font-bold uppercase text-purple-600">EXAM (/{maxExam})</div>
+                      <div className={`text-[10px] font-bold uppercase ${included ? 'text-purple-600' : 'text-slate-400'}`}>EXAM (/{maxExam})</div>
                       <div className="text-sm font-mono font-black mt-0.5">{rec.examScore.toFixed(1)}</div>
                     </button>
                   </div>
@@ -1666,9 +1678,7 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
                   return (
                     <tr
                       key={st.id}
-                      className={`transition-colors ${
-                        !included ? 'bg-slate-50/60 opacity-60' : 'hover:bg-indigo-50/20'
-                      }`}
+                      className={`transition-colors ${!included ? 'bg-slate-50' : 'hover:bg-indigo-50/20'}`}
                     >
                       <td className="py-2.5 px-3 text-center font-mono text-slate-400 text-xs">
                         {sIdx + 1}
@@ -1738,7 +1748,9 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
                                 onChange={(e) => handleScoreChange(st.id, comp.id, e.target.value)}
                                 onKeyDown={(e) => handleKeyDown(e, sIdx, cIdx)}
                                 className={`w-20 px-2 py-1.5 text-center font-mono font-bold rounded-lg border text-xs sm:text-sm transition-all focus:outline-none focus:ring-2 ${
-                                  err
+                                  !included
+                                    ? 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'
+                                    : err
                                     ? 'border-rose-500 bg-rose-50 text-rose-900 focus:ring-rose-500'
                                     : `${activeTermColorClasses.scoreBorder} ${
                                         val === null
@@ -1747,7 +1759,7 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
                                       } ${activeTermColorClasses.focusBorderAndRing}`
                                 }`}
                               />
-                              {err && (
+                              {included && err && (
                                 <span className="text-[9px] text-rose-600 font-bold mt-0.5 flex items-center">
                                   <AlertTriangle className="w-2.5 h-2.5 mr-0.5" />
                                   {err}
@@ -2033,6 +2045,7 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
 
               <tbody className="divide-y divide-slate-100">
                 {filteredStudents.map((st, idx) => {
+                  const included = isSubjectIncluded(st.id);
                   const rec = getTermRecord(st.id);
                   const gridScoresByCode: Record<string, number | null> = {};
                   activeComponents.forEach(comp => {
@@ -2062,7 +2075,7 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
                   };
 
                   return (
-                    <tr key={st.id} className="hover:bg-slate-50/80 transition-colors">
+                    <tr key={st.id} className={`transition-colors ${included ? 'hover:bg-slate-50/80' : 'bg-slate-50'}`}>
                       <td className="py-2.5 px-3 text-center font-mono text-slate-400 text-xs border-r border-slate-100">
                         {idx + 1}
                       </td>
@@ -2084,18 +2097,20 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
                       {/* CA 1 */}
                       {showDetailedColumns ? (
                         <>
-                          <td className="py-2 px-1 text-center font-mono text-xs bg-blue-50/20">{formatSubScore(ca1Resolved.qz)}</td>
-                          <td className="py-2 px-1 text-center font-mono text-xs bg-blue-50/20">{formatSubScore(ca1Resolved.cw)}</td>
-                          <td className="py-2 px-1 text-center font-mono text-xs bg-blue-50/20">{formatSubScore(ca1Resolved.ass)}</td>
-                          {!isSenior && <td className="py-2 px-1 text-center font-mono text-xs bg-blue-50/20">{formatSubScore(ca1Resolved.pj)}</td>}
-                          <td className="py-2 px-1 text-center font-mono text-xs bg-blue-50/20">{formatSubScore(ca1Resolved.test)}</td>
-                          <td className="py-2 px-2 text-center bg-blue-50/50 font-bold font-mono text-blue-900 border-r border-slate-100">
+                          <td className={`py-2 px-1 text-center font-mono text-xs ${included ? 'bg-blue-50/20' : 'bg-slate-100 text-slate-400'}`}>{formatSubScore(ca1Resolved.qz)}</td>
+                          <td className={`py-2 px-1 text-center font-mono text-xs ${included ? 'bg-blue-50/20' : 'bg-slate-100 text-slate-400'}`}>{formatSubScore(ca1Resolved.cw)}</td>
+                          <td className={`py-2 px-1 text-center font-mono text-xs ${included ? 'bg-blue-50/20' : 'bg-slate-100 text-slate-400'}`}>{formatSubScore(ca1Resolved.ass)}</td>
+                          {!isSenior && <td className={`py-2 px-1 text-center font-mono text-xs ${included ? 'bg-blue-50/20' : 'bg-slate-100 text-slate-400'}`}>{formatSubScore(ca1Resolved.pj)}</td>}
+                          <td className={`py-2 px-1 text-center font-mono text-xs ${included ? 'bg-blue-50/20' : 'bg-slate-100 text-slate-400'}`}>{formatSubScore(ca1Resolved.test)}</td>
+                          <td className={`py-2 px-2 text-center font-bold font-mono border-r border-slate-100 ${included ? 'bg-blue-50/50 text-blue-900' : 'bg-slate-100 text-slate-400'}`}>
                             <div className="flex items-center justify-center space-x-1">
                               <span>{rec.ca1Score.toFixed(1)}</span>
                               <button
                                 type="button"
+                                disabled={!included}
                                 onClick={() => handleOpenScoreModal(st, 'ca1')}
-                                className="p-0.5 text-blue-600 hover:text-blue-800 rounded cursor-pointer"
+                                className={`p-0.5 rounded ${included ? 'text-blue-600 hover:text-blue-800 cursor-pointer' : 'text-slate-300 cursor-not-allowed'}`}
+                                aria-label={`Edit ${st.fullName} CA 1 score`}
                               >
                                 <Edit2 className="w-3 h-3" />
                               </button>
@@ -2103,13 +2118,14 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
                           </td>
                         </>
                       ) : (
-                        <td className="py-2.5 px-3 text-center bg-blue-50/30 border-r border-slate-100">
+                        <td className={`py-2.5 px-3 text-center border-r border-slate-100 ${included ? 'bg-blue-50/30' : 'bg-slate-100'}`}>
                           <div className="inline-flex items-center space-x-1.5">
-                            <span className="font-mono font-bold text-slate-800 text-sm">{rec.ca1Score.toFixed(1)}</span>
+                            <span className={`font-mono font-bold text-sm ${included ? 'text-slate-800' : 'text-slate-400'}`}>{rec.ca1Score.toFixed(1)}</span>
                             <button
                               type="button"
+                              disabled={!included}
                               onClick={() => handleOpenScoreModal(st, 'ca1')}
-                              className="p-1 text-blue-600 hover:text-blue-800 hover:bg-blue-100 rounded cursor-pointer"
+                              className={`p-1 rounded ${included ? 'text-blue-600 hover:text-blue-800 hover:bg-blue-100 cursor-pointer' : 'text-slate-300 cursor-not-allowed'}`}
                               title="Record / Edit CA 1 Breakdown"
                             >
                               <PlusCircle className="w-3.5 h-3.5" />
@@ -2121,18 +2137,20 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
                       {/* CA 2 */}
                       {showDetailedColumns ? (
                         <>
-                          <td className="py-2 px-1 text-center font-mono text-xs bg-emerald-50/20">{formatSubScore(ca2Resolved.qz)}</td>
-                          <td className="py-2 px-1 text-center font-mono text-xs bg-emerald-50/20">{formatSubScore(ca2Resolved.cw)}</td>
-                          <td className="py-2 px-1 text-center font-mono text-xs bg-emerald-50/20">{formatSubScore(ca2Resolved.ass)}</td>
-                          {!isSenior && <td className="py-2 px-1 text-center font-mono text-xs bg-emerald-50/20">{formatSubScore(ca2Resolved.pj)}</td>}
-                          <td className="py-2 px-1 text-center font-mono text-xs bg-emerald-50/20">{formatSubScore(ca2Resolved.test)}</td>
-                          <td className="py-2 px-2 text-center bg-emerald-50/50 font-bold font-mono text-emerald-900 border-r border-slate-100">
+                          <td className={`py-2 px-1 text-center font-mono text-xs ${included ? 'bg-emerald-50/20' : 'bg-slate-100 text-slate-400'}`}>{formatSubScore(ca2Resolved.qz)}</td>
+                          <td className={`py-2 px-1 text-center font-mono text-xs ${included ? 'bg-emerald-50/20' : 'bg-slate-100 text-slate-400'}`}>{formatSubScore(ca2Resolved.cw)}</td>
+                          <td className={`py-2 px-1 text-center font-mono text-xs ${included ? 'bg-emerald-50/20' : 'bg-slate-100 text-slate-400'}`}>{formatSubScore(ca2Resolved.ass)}</td>
+                          {!isSenior && <td className={`py-2 px-1 text-center font-mono text-xs ${included ? 'bg-emerald-50/20' : 'bg-slate-100 text-slate-400'}`}>{formatSubScore(ca2Resolved.pj)}</td>}
+                          <td className={`py-2 px-1 text-center font-mono text-xs ${included ? 'bg-emerald-50/20' : 'bg-slate-100 text-slate-400'}`}>{formatSubScore(ca2Resolved.test)}</td>
+                          <td className={`py-2 px-2 text-center font-bold font-mono border-r border-slate-100 ${included ? 'bg-emerald-50/50 text-emerald-900' : 'bg-slate-100 text-slate-400'}`}>
                             <div className="flex items-center justify-center space-x-1">
                               <span>{rec.ca2Score.toFixed(1)}</span>
                               <button
                                 type="button"
+                                disabled={!included}
                                 onClick={() => handleOpenScoreModal(st, 'ca2')}
-                                className="p-0.5 text-emerald-600 hover:text-emerald-800 rounded cursor-pointer"
+                                className={`p-0.5 rounded ${included ? 'text-emerald-600 hover:text-emerald-800 cursor-pointer' : 'text-slate-300 cursor-not-allowed'}`}
+                                aria-label={`Edit ${st.fullName} CA 2 score`}
                               >
                                 <Edit2 className="w-3 h-3" />
                               </button>
@@ -2140,13 +2158,14 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
                           </td>
                         </>
                       ) : (
-                        <td className="py-2.5 px-3 text-center bg-emerald-50/30 border-r border-slate-100">
+                        <td className={`py-2.5 px-3 text-center border-r border-slate-100 ${included ? 'bg-emerald-50/30' : 'bg-slate-100'}`}>
                           <div className="inline-flex items-center space-x-1.5">
-                            <span className="font-mono font-bold text-slate-800 text-sm">{rec.ca2Score.toFixed(1)}</span>
+                            <span className={`font-mono font-bold text-sm ${included ? 'text-slate-800' : 'text-slate-400'}`}>{rec.ca2Score.toFixed(1)}</span>
                             <button
                               type="button"
+                              disabled={!included}
                               onClick={() => handleOpenScoreModal(st, 'ca2')}
-                              className="p-1 text-emerald-600 hover:text-emerald-800 hover:bg-emerald-100 rounded cursor-pointer"
+                              className={`p-1 rounded ${included ? 'text-emerald-600 hover:text-emerald-800 hover:bg-emerald-100 cursor-pointer' : 'text-slate-300 cursor-not-allowed'}`}
                               title="Record / Edit CA 2 Breakdown"
                             >
                               <PlusCircle className="w-3.5 h-3.5" />
@@ -2156,13 +2175,14 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
                       )}
 
                       {/* EXAM */}
-                      <td className="py-2.5 px-3 text-center bg-purple-50/30 border-r border-slate-100">
+                      <td className={`py-2.5 px-3 text-center border-r border-slate-100 ${included ? 'bg-purple-50/30' : 'bg-slate-100'}`}>
                         <div className="inline-flex items-center space-x-1.5">
-                          <span className="font-mono font-bold text-slate-800 text-sm">{rec.examScore.toFixed(1)}</span>
+                          <span className={`font-mono font-bold text-sm ${included ? 'text-slate-800' : 'text-slate-400'}`}>{rec.examScore.toFixed(1)}</span>
                           <button
                             type="button"
+                            disabled={!included}
                             onClick={() => handleOpenScoreModal(st, 'exam')}
-                            className="p-1 text-purple-600 hover:text-purple-800 hover:bg-purple-100 rounded cursor-pointer"
+                            className={`p-1 rounded ${included ? 'text-purple-600 hover:text-purple-800 hover:bg-purple-100 cursor-pointer' : 'text-slate-300 cursor-not-allowed'}`}
                             title="Input / Edit Exam Score"
                           >
                             <PlusCircle className="w-3.5 h-3.5" />
@@ -2171,14 +2191,16 @@ export const ScoreEntryGrid: React.FC<ScoreEntryGridProps> = ({ onViewReportCard
                       </td>
 
                       {/* Term Total */}
-                      <td className="py-2.5 px-3 text-center bg-indigo-50/60 font-mono font-black text-sm text-indigo-950 border-r border-slate-100">
+                      <td className={`py-2.5 px-3 text-center font-mono font-black text-sm border-r border-slate-100 ${included ? 'bg-indigo-50/60 text-indigo-950' : 'bg-slate-100 text-slate-400'}`}>
                         {rec.totalScore.toFixed(1)}%
                       </td>
 
                       {/* Grade */}
                       <td className="py-2.5 px-3 text-center border-r border-slate-100">
                         <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-black border ${
-                          rec.grade.startsWith('A')
+                          !included
+                            ? 'bg-slate-100 text-slate-400 border-slate-200'
+                            : rec.grade.startsWith('A')
                             ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
                             : rec.grade.startsWith('B')
                             ? 'bg-blue-100 text-blue-800 border-blue-300'
